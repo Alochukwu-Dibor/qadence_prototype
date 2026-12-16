@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { seed, type Allocation, type Audit, type Event, type Milestone, type Phase, type Project, type Squad, type Task, type User } from './data'
 
-type Capabilities = { weekly: boolean; tasks: boolean; timeline: boolean; allocation: boolean }
+type Capabilities = { weekly: boolean; allocation: boolean }
 type Store = {
   users: User[]; projects: Project[]; squads: Squad[]; tasks: Task[]; events: Event[];
   allocations: Allocation[]; audit: Audit[]; phases: Phase[]; milestones: Milestone[]; activeUserId: string; capabilities: Capabilities;
@@ -18,7 +18,7 @@ type Store = {
 const initial = () => ({
   users: structuredClone(seed.users), projects: structuredClone(seed.projects), squads: structuredClone(seed.squads),
   tasks: structuredClone(seed.tasks), events: structuredClone(seed.events), allocations: structuredClone(seed.allocations),
-  audit: structuredClone(seed.audit), phases: structuredClone(seed.phases), milestones: structuredClone(seed.milestones), activeUserId: 'u1', capabilities: { weekly: true, tasks: true, timeline: true, allocation: true },
+  audit: structuredClone(seed.audit), phases: structuredClone(seed.phases), milestones: structuredClone(seed.milestones), activeUserId: 'u1', capabilities: { weekly: true, allocation: true },
   defaultPeriod: 'week' as const, timezone: seed.timezone,
 })
 
@@ -30,7 +30,7 @@ export const useDemo = create<Store>()(persist((set, get) => ({
   setProgress: (id, actualProgress) => set({ projects: get().projects.map(p => p.id === id ? { ...p, actualProgress } : p) }),
   saveAllocation: (user, percentages) => {
     const previous = get().allocations.find(a => a.user === user && a.week === '2026-12-07')?.percentages ?? null
-    const record = { user, week: '2026-12-07', percentages }
+    const record = { user, week: '2026-12-07', percentages, totalHours: 40 }
     set({
       allocations: [...get().allocations.filter(a => !(a.user === user && a.week === record.week)), record],
       audit: [...get().audit, { user, actor: get().activeUserId, week: record.week, timestamp: new Date().toISOString(), previous, new: percentages }],
@@ -42,4 +42,4 @@ export const useDemo = create<Store>()(persist((set, get) => ({
   saveSquad: squad => set({ squads: [...get().squads.filter(s => s.id !== squad.id), squad] }),
   deleteSquad: id => set({ squads: get().squads.filter(s => s.id !== id) }),
   reset: () => set(initial()),
-}), { name: 'qadence-reporting-demo-v2' }))
+}), { name: 'qadence-reporting-demo-v3' }))

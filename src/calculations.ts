@@ -25,14 +25,14 @@ export function intervals(tasks: Task[], events: Event[], start = new Date('2026
 
 export type AllocationRow = { user: User; project: Project; hours: number | null; percentage: number | null; source: 'Automatic' | 'Manual'; quality?: string }
 
-export function allocationRows(users: User[], projects: Project[], tasks: Task[], events: Event[], manual: {user:string;week:string;percentages:Record<string,number>}[], start = new Date('2026-12-07T00:00:00+01:00'), end = new Date('2026-12-12T00:00:00+01:00')) {
+export function allocationRows(users: User[], projects: Project[], tasks: Task[], events: Event[], manual: {user:string;week:string;percentages:Record<string,number>;totalHours?:number}[], start = new Date('2026-12-07T00:00:00+01:00'), end = new Date('2026-12-12T00:00:00+01:00')) {
   const ints = intervals(tasks, events, start, end)
   const rows: AllocationRow[] = []
   for (const user of users) {
     const submissions = manual.filter(a => { const weekStart=new Date(`${a.week}T00:00:00+01:00`);const weekEnd=new Date(weekStart);weekEnd.setDate(weekEnd.getDate()+5);return a.user===user.id&&weekStart>=start&&weekEnd<=end })
     if (submissions.length) {
       const projectIds=[...new Set(submissions.flatMap(s=>Object.keys(s.percentages)))]
-      projectIds.forEach(projectId => { const percentage=submissions.reduce((sum,s)=>sum+(s.percentages[projectId]??0),0)/submissions.length;rows.push({ user, project: projects.find(p => p.id === projectId)!, hours: null, percentage, source: 'Manual' }) })
+      projectIds.forEach(projectId => { const percentage=submissions.reduce((sum,s)=>sum+(s.percentages[projectId]??0),0)/submissions.length;const hours=submissions.reduce((sum,s)=>sum+((s.totalHours??40)*(s.percentages[projectId]??0)/100),0);rows.push({ user, project: projects.find(p => p.id === projectId)!, hours, percentage, source: 'Manual' }) })
       continue
     }
     const own = ints.filter(i => i.actor === user.id)
@@ -49,19 +49,7 @@ export function allocationRows(users: User[], projects: Project[], tasks: Task[]
       return last?.actor===user.id && !inactive.has(last.new)
     }).map(task=>task.project)
     Object.entries(projectMs).forEach(([projectId, ms]) => rows.push({ user, project: projects.find(p=>p.id===projectId)!, hours: ms/36e5, percentage: total ? ms/total*100 : null, source: 'Automatic', quality: openProjects.includes(projectId)?'Open interval excluded':undefined }))
-    if (!total) rows.push({ user, project: projects.find(p=>p.id===(openProjects[0]??projects[0].id))!, hours: null, percentage: null, source: 'Automatic', quality: openProjects.length?'Open interval excluded':'No reliable activity' })
+    if (!total) rows.push({ user, project: projects.find(p=>p.id===(openProjects[0]??projects[0].id))!, hours: 0, percentage: 0, source: 'Automatic', quality: openProjects.length?'Open interval excluded':'No recorded time' })
   }
   return rows
-}
-
-export function taskMetrics(tasks: Task[], events: Event[]) {
-  const cohort = tasks.filter(t => t.plannedWeek === '2026-12-07')
-  const completed = cohort.filter(t => events.some(e => e.task === t.id && e.new === 'Completed' && new Date(e.timestamp) < new Date('2026-12-12T00:00:00+01:00')))
-  const activity = tasks.filter(t => t.plannedWeek !== '2026-12-07' && events.some(e => e.task === t.id && e.new === 'Completed' && new Date(e.timestamp) >= new Date('2026-12-07T00:00:00+01:00')))
-  return { planned: cohort.length, completed: completed.length, outstanding: cohort.length-completed.length, rate: completed.length/cohort.length*100, activity: activity.length }
-}
-
-export function expectedProgress(project: Project, now = new Date('2026-12-11T18:00:00+01:00')) {
-  const start=+new Date(project.start), end=+new Date(project.target)
-  return Math.max(0,Math.min(100,(+now-start)/(end-start)*100))
 }

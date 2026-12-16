@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allocationRows, intervals, taskMetrics } from './calculations'
+import { allocationRows, intervals } from './calculations'
 import { seed } from './data'
 
 describe('reporting calculation fixtures', () => {
@@ -23,10 +23,13 @@ describe('reporting calculation fixtures', () => {
     const rows = allocationRows(seed.users, seed.projects, seed.tasks, seed.events, seed.allocations)
     const ife = rows.filter(row => row.user.id === 'u5')
     expect(ife.map(row => row.percentage)).toEqual([50, 30, 20])
-    expect(ife.every(row => row.hours === null && row.source === 'Manual')).toBe(true)
+    expect(ife.map(row => row.hours)).toEqual([20, 12, 8])
+    expect(ife.every(row => row.source === 'Manual')).toBe(true)
   })
 
-  it('reconciles the planned task cohort', () => {
-    expect(taskMetrics(seed.tasks, seed.events)).toEqual({ planned: 5, completed: 4, outstanding: 1, rate: 80, activity: 1 })
+  it('provides populated time data for every person', () => {
+    const rows = allocationRows(seed.users, seed.projects, seed.tasks, seed.events, seed.allocations)
+    expect(new Set(rows.map(row => row.user.id)).size).toBe(seed.users.length)
+    expect(rows.every(row => row.hours !== null && row.percentage !== null)).toBe(true)
   })
 })
